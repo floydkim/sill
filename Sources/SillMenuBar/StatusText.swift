@@ -218,15 +218,18 @@ enum StatusText {
         let count = s.devices.count
         if count > 0 {
             let who = count == 1 ? (s.devices[0].name.map(shortName) ?? "기기") : "기기 \(count)대"
-            if s.stream != nil { return ("\(who)에 영상 전송 중", nil) }
+            if s.stream != nil { return ("\(who)에 영상 전송 중", s.offConsoleView ? offConsoleViewSubtitle : nil) }
             let connected = count == 1 ? (s.devices[0].name.map(shortName) ?? "기기") : "기기 \(count)대"
-            return ("\(connected) 연결됨", "기기에서 창을 선택하면 영상 전송을 시작합니다.")
+            return ("\(connected) 연결됨", s.offConsoleView ? offConsoleViewSubtitle : "기기에서 창을 선택하면 영상 전송을 시작합니다.")
         }
         if case .advertising(let name) = s.network {
             return ("기기 연결 대기 중", "iPhone 또는 iPad에서 Sill을 여세요. 이 Mac은 “\(name)” 이름으로 표시됩니다.")
         }
         return ("기기 연결 대기 중", "로컬 네트워크에 등록 중…")
     }
+
+    /// Under the header while the off-console view applies (HostStatusSnapshot.offConsoleView).
+    static let offConsoleViewSubtitle = "Another user is on this Mac’s screen. Devices see this account, and can’t click or type in it."
 
     private static func isFailed(_ n: HostStatusSnapshot.Network) -> Bool {
         if case .failed = n { return true }

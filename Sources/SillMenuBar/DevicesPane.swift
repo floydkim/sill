@@ -15,6 +15,7 @@ struct LiveDevicesPane: View {
         DevicesPane(status: model.coordinator?.status.snapshot.remote ?? RemoteStatus(),
                     requirePairing: Binding(get: { settings.config.requirePairing }, set: { model.setRequirePairing($0) }),
                     showPairingWindowToScreenSharing: $settings.showPairingWindowToScreenSharing,
+                    offConsoleView: $settings.config.offConsoleView,
                     requirePairingProblem: model.requirePairingProblem,
                     actions: DevicesPane.Actions(pair: { model.pairDevice() },
                                                  remove: { model.removeDevice($0) },
@@ -39,6 +40,8 @@ struct DevicesPane: View {
     @Binding var requirePairing: Bool
     /// Screen Sharing and other remote desktop apps show the pairing window (off by default).
     @Binding var showPairingWindowToScreenSharing: Bool
+    /// Show this account while another user is on the screen (HostConfig.offConsoleView; docs/off-console-plan.md).
+    @Binding var offConsoleView: Bool
     /// The last Require pairing change the identity store did not keep.
     var requirePairingProblem: AppModel.RequirePairingProblem?
     let actions: Actions
@@ -86,6 +89,12 @@ struct DevicesPane: View {
                 Toggle("화면 공유에 페어링 창 표시", isOn: $showPairingWindowToScreenSharing)
             } footer: {
                 Footnote("화면 공유나 다른 원격 데스크탑 앱으로 이 Mac을 사용하는 동안 페어링하려면 켜세요. 켜 두면 이 Mac의 화면을 원격으로 볼 수 있는 사람은 코드를 읽을 수 있습니다. Sill로 이 Mac의 영상을 보는 기기에는 페어링 창이 표시되지 않습니다.")
+            }
+            // The off-console view (docs/off-console-plan.md, issue #316): at once, no restart; the Mac's alone.
+            Section {
+                Toggle("Show this account while another user is on the screen", isOn: $offConsoleView)
+            } footer: {
+                Footnote("For a Mac you reach only through Sill. While another user, or the login window, is on this Mac’s screen, devices see this account’s own desktop and windows instead of nothing: not what the screen shows, and nothing they tap or type reaches this account until it’s back on the screen.")
             }
             pairedDevices
         }

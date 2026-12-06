@@ -52,6 +52,7 @@ final class HostSettings {
         static let shareClipboard = "shareClipboard"
         static let sendAudio = "sendAudio"
         static let hideLocalScreen = "hideLocalScreen"
+        static let offConsoleView = "offConsoleView"
         static let showPairingWindowToScreenSharing = "showPairingWindowToScreenSharing"
     }
 
@@ -142,6 +143,8 @@ final class HostSettings {
             // wins. The Mac keeps playing its own sound too.
             Key.sendAudio: base.sendAudio,
             Key.hideLocalScreen: base.hideLocalScreen,
+            // Off, like the CLI: a Mac off console shows nothing of this session unless its user says so here.
+            Key.offConsoleView: base.offConsoleView,
             // Off: whoever can see this Mac's screen remotely could read a code (PairingWindowSharing).
             Key.showPairingWindowToScreenSharing: false,
         ])
@@ -162,7 +165,8 @@ final class HostSettings {
                             requirePairing: base.requirePairing,
                             shareClipboard: defaults.bool(forKey: Key.shareClipboard),
                             sendAudio: defaults.bool(forKey: Key.sendAudio),
-                            hideLocalScreen: defaults.bool(forKey: Key.hideLocalScreen)).validated()
+                            hideLocalScreen: defaults.bool(forKey: Key.hideLocalScreen),
+                            offConsoleView: defaults.bool(forKey: Key.offConsoleView)).validated()
         remoteAddressName = defaults.string(forKey: Key.remoteAddressName) ?? ""
         updateCheck = defaults.bool(forKey: Key.updateCheck)
         showPairingWindowToScreenSharing = defaults.bool(forKey: Key.showPairingWindowToScreenSharing)
@@ -190,6 +194,7 @@ final class HostSettings {
         if config.shareClipboard != old.shareClipboard { defaults.set(config.shareClipboard, forKey: Key.shareClipboard) }
         if config.sendAudio != old.sendAudio { defaults.set(config.sendAudio, forKey: Key.sendAudio) }
         if config.hideLocalScreen != old.hideLocalScreen { defaults.set(config.hideLocalScreen, forKey: Key.hideLocalScreen) }
+        if config.offConsoleView != old.offConsoleView { defaults.set(config.offConsoleView, forKey: Key.offConsoleView) }
     }
 
     // MARK: Remote devices seen (display only)
