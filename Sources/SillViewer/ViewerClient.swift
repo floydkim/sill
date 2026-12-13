@@ -27,6 +27,8 @@ final class ViewerClient: NSObject, ObservableObject, NetServiceBrowserDelegate,
     @Published var windows: [WindowInfo] = []
     @Published var source: StreamSource = .none
     @Published var thumbnails: [UInt32: NSImage] = [:]
+    private var directDisplaySelection = false
+    @Published var screenLocked = false
     @Published var displays: [DisplayInfo] = []
     @Published var desktopDisplayID: UInt32?
     @Published var supportsSpaces = false
@@ -335,6 +337,8 @@ final class ViewerClient: NSObject, ObservableObject, NetServiceBrowserDelegate,
         case .windowList:
             guard let list = Wire.decode(WindowList.self, from: data) else { fail("잘못된 앱 창 목록입니다."); return }
             windows = list.windows
+            screenLocked = list.locked == true
+            directDisplaySelection = list.directDisplaySelection == true
             displays = list.displays ?? []
             desktopDisplayID = list.desktopDisplayID
             let windowIDs = Set(windows.map(\.id))
@@ -406,7 +410,8 @@ final class ViewerClient: NSObject, ObservableObject, NetServiceBrowserDelegate,
         awaitPicture()
         source = .desktop
         desktopDisplayID = id
-        send(.selectDisplay, Wire.encode(id))
+        // Older fork hosts advertise displays and expect a numeric ID on kind 45.
+        send(directDisplaySelection ? .selectDisplay : .pen, Wire.encode(id))
     }
 
     func select(_ value: StreamSource) {
@@ -518,6 +523,7 @@ final class ViewerClient: NSObject, ObservableObject, NetServiceBrowserDelegate,
         windows = []
         thumbnails = [:]
         supportsSpaces = false
+        screenLocked = false
         displays = []
         desktopDisplayID = nil
         hostSettings = nil

@@ -281,7 +281,7 @@ and test host stopped; no new test code was added.
 
 The custom host now advertises WindowList.displays (ID, name, logical dimensions,
 main-display flag) and desktopDisplayID. The viewer renders a card for each
-advertised monitor before its app-window cards. Selecting one sends kind 45,
+advertised monitor before its app-window cards. Hosts advertising directDisplaySelection receive kind 240,
 selectDisplay, with the JSON UInt32 ID. The host validates it against its current
 capture catalog and restarts the existing Desktop pipeline on that display.
 The display shows its current macOS Space; this is independent of the Virtual
@@ -289,9 +289,10 @@ Display setting used to stage an app window.
 
 Compatibility: StreamSource remains none/window/desktop and protocol 1 is
 unchanged. Older clients ignore the optional catalog fields and retain their
-Desktop control. New viewers do not send kind 45 to older hosts, which retain a
+Desktop control. Older forks advertising displays without directDisplaySelection use a numeric ID on kind 45.
+The 0.7 host distinguishes that ID from an Apple Pencil object. Hosts without displays retain a
 single Desktop card. Both custom host and viewer are needed for monitor cards.
-The chosen display lasts for this host process, survives app-window selections,
+The chosen display follows the upstream session lifetime, survives app-window selections,
 and is reused by the viewer's picture retry / return-to-Desktop path.
 
 The catalog excludes Sill's staging displays, publishes monitor topology/name/

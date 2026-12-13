@@ -20,7 +20,7 @@ struct ViewerScreen: View {
                 Text(client.status).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 if client.busy { ProgressView().controlSize(.small) }
                 if client.connected {
-                    if client.hostSettings?.screenLocked == true {
+                    if client.screenLocked {
                         Label("Mac 잠김", systemImage: "lock.fill")
                             .font(.caption).foregroundStyle(.orange)
                     }
@@ -50,7 +50,7 @@ struct ViewerScreen: View {
                 }.padding(12).background(Color.orange.opacity(0.12))
             }
             if client.connected {
-                if client.hostSettings?.screenLocked == true {
+                if client.screenLocked {
                     HStack {
                         Label("원격 Mac이 잠겨 있습니다. 앱 영상이 움직여도 입력은 잠금 화면으로 전달됩니다.", systemImage: "lock.fill")
                             .font(.callout)
