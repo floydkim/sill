@@ -13,13 +13,16 @@ import selectors
 import subprocess
 import time
 import threading
+import tempfile
 
 root = Path(__file__).resolve().parent.parent
 subprocess.run(["swift", "build", "--product", "SillHost"], cwd=root, check=True)
 subprocess.run(["swift", "test", "list"], cwd=root, check=True, stdout=subprocess.DEVNULL)
 bin_dir = subprocess.check_output(["swift", "build", "--show-bin-path"], cwd=root, text=True).strip()
 master, slave = pty.openpty()
-env = dict(os.environ, SILL_TEST_LOOPBACK="1")
+lock_dir = tempfile.TemporaryDirectory()
+env = dict(os.environ, SILL_TEST_LOOPBACK="1", SILL_TEST_LOCKED_FILE=f"{lock_dir.name}/locked",
+           SILL_TEST_DISPLAYS="Built-in:1512x982@2:60:0,0;External:1920x1080@2:60:1512,0")
 host = subprocess.Popen([str(Path(bin_dir) / "SillHost"), "--synthetic", "--pairing", "--remote"],
                         cwd=root, env=env, stdout=slave, stderr=slave)
 os.close(slave)
@@ -68,3 +71,4 @@ finally:
         reader_thread.join(timeout=2)
     selector.close()
     os.close(master)
+    lock_dir.cleanup()

@@ -339,8 +339,9 @@ final class ViewerClient: NSObject, ObservableObject, NetServiceBrowserDelegate,
             windows = list.windows
             screenLocked = list.locked == true
             directDisplaySelection = list.directDisplaySelection == true
-            displays = list.displays ?? []
-            desktopDisplayID = list.desktopDisplayID
+            // Older fork hosts may list monitors while refusing monitor picks at the lock screen.
+            displays = screenLocked ? [] : list.displays ?? []
+            desktopDisplayID = screenLocked ? nil : list.desktopDisplayID
             let windowIDs = Set(windows.map(\.id))
             thumbnails = thumbnails.filter { windowIDs.contains($0.key) }
             supportsSpaces = (list.gestures ?? 0) >= TrackpadGesture.generation

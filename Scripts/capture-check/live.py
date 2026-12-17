@@ -7,7 +7,7 @@ client (Scripts/sillclient.py) that streams its Desktop and saves what arrives w
 (SILL_TEST_LOCK_IGNORE_MAC); the case `locked` locks the test host alone (SILL_TEST_LOCKED_FILE). Nothing here captures,
 posts input, wakes or sleeps a display. Each host lives under 60 s.
 
-    Scripts/capture-check/live.py OUT [system|person|stopping|hang|recovers|wake|locked|all]
+    Scripts/capture-check/live.py OUT [system|person|stopping|hang|recovers|wake|locked|locked-wake|all]
 
 Prints one verdict per rule and exits 1 when one fails. Needs .build/release/SillHost."""
 import os, re, signal, subprocess, sys, threading, time
@@ -234,6 +234,19 @@ def case_wake(out):
     verdict(host.first(r"^Capture: the whole desktop streams again") is not None, "wake: streams again")
 
 
+def case_locked_wake(out):
+    """A sleeping display disappears during lock-screen capture and returns on retry."""
+    asleep = os.path.join(out, "locked-wake.asleep")
+    with open(asleep, "w") as f:
+        f.write("1")
+    host, client = run_case(out, "locked-wake", "3:-3815", 8,
+                            extra_env={"SILL_TEST_LOCKED": "1", "SILL_TEST_DISPLAY_ASLEEP": asleep})
+    stop = host.first(STOPPED)
+    wake = host.first(r"^Capture: the display reads asleep")
+    verdict(stop is not None and wake is not None and wake > stop, "locked: wake before capture retry")
+    verdict(stop is not None and client.frames_between(stop + 1, stop + 4) > 30, "locked: frames resume after display loss")
+
+
 def case_locked(out):
     """Tries that fail, then this Mac locks: the try at its time is not made, the lock decides (its placeholder)."""
     lock = os.path.join(out, "locked.lock"); open(lock, "w").write("0")
@@ -254,7 +267,7 @@ def case_locked(out):
 
 
 CASES = {"system": case_system, "person": case_person, "stopping": case_stopping, "hang": case_hang,
-         "recovers": case_recovers, "wake": case_wake, "locked": case_locked}
+         "recovers": case_recovers, "wake": case_wake, "locked": case_locked, "locked-wake": case_locked_wake}
 
 if __name__ == "__main__":
     if len(sys.argv) < 2: raise SystemExit(__doc__)

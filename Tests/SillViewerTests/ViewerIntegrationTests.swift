@@ -9,7 +9,8 @@ final class ViewerIntegrationTests: XCTestCase {
     @MainActor
     func testPairStreamAndReconnectToSyntheticHost() async throws {
         let env = ProcessInfo.processInfo.environment
-        guard let address = env["SILL_VIEWER_TEST_ADDRESS"], let code = env["SILL_VIEWER_TEST_CODE"] else {
+        guard let address = env["SILL_VIEWER_TEST_ADDRESS"], let code = env["SILL_VIEWER_TEST_CODE"],
+              let lockFile = env["SILL_TEST_LOCKED_FILE"] else {
             throw XCTSkip("Run Scripts/test-viewer-stream.py for the encrypted synthetic-host integration test.")
         }
         _ = NSApplication.shared
@@ -66,8 +67,19 @@ final class ViewerIntegrationTests: XCTestCase {
         XCTAssertTrue(clearedWhileConnected, "Release input before closing the session")
         let reconnect = expectation(description: "Reconnect using the saved host key without another code")
         client.$connected.filter { $0 }.prefix(1).sink { _ in reconnect.fulfill() }.store(in: &subscriptions)
+        let lockedPicture = expectation(description: "Render the locked desktop after reconnect")
+        try "1".write(toFile: lockFile, atomically: true, encoding: .utf8)
+        try await Task.sleep(for: .seconds(1))
+        surface.onDecodedFrame = {
+            guard client.screenLocked else { return }
+            surface.onDecodedFrame = nil
+            lockedPicture.fulfill()
+        }
         client.connect(host)
         await fulfillment(of: [reconnect], timeout: 20)
+        await fulfillment(of: [lockedPicture], timeout: 12)
+        XCTAssertTrue(client.displays.isEmpty)
+        XCTAssertNil(client.desktopDisplayID)
         XCTAssertFalse(client.pairing)
         XCTAssertNil(client.error)
     }

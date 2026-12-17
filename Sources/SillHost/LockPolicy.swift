@@ -544,6 +544,9 @@ enum LockPolicy {
         var l = list
         l.windows = []
         l.clipboard = nil
+        l.displays = nil
+        l.desktopDisplayID = nil
+        l.directDisplaySelection = nil
         l.desktopDisplays = nil
         l.desktopDisplay = nil
         l.desktopDisplayNames = nil

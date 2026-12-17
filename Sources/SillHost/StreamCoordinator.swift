@@ -2995,6 +2995,15 @@ package final class StreamCoordinator {
                 // screens are awake (Watch).
                 await ensureHeadlessDisplayIfNeeded()
                 // The display as the newest look has it, read after every await (`desktopCapture`).
+                // A first pick can arrive before the sleeping main display returns to the catalog.
+                if catalog.display == nil, lockReading == .screenLocked, lockAllowed.display {
+                    wakeDisplayForCapture(.desktop, noDisplay: true)
+                    try? await Task.sleep(for: .milliseconds(500))
+                    guard !shuttingDown, catalog.clientCount > 0, lockAllowed.display else {
+                        active = .none; broadcastList(); return
+                    }
+                    await catalog.refreshWindows(evenUnanswered: true)
+                }
                 guard let plan = await desktopCapture() else { active = .none; broadcastList(); return }
                 if let line = CatalogLook.desktopLine(was: lookBefore.display, now: plan.displayID, age: lookBefore.age) { print(line) }
                 filter = plan.filter
@@ -3693,7 +3702,10 @@ package final class StreamCoordinator {
     private var restartClock: TimeInterval { ProcessInfo.processInfo.systemUptime }
 
     private var captureContext: CaptureRestart.Context {
-        CaptureRestart.Context(devices: catalog.clientCount, locked: lockReading.locked, quitting: shuttingDown)
+        // The lock screen itself is a permitted Desktop capture. Never retry a window or another session.
+        let reading = lockReading
+        let lockScreen = reading == .screenLocked && LockPolicy.lockScreenStreams && active == .desktop && !placeholderStreams
+        return CaptureRestart.Context(devices: catalog.clientCount, locked: reading.locked && !lockScreen, quitting: shuttingDown)
     }
 
     private static func restartWanted(_ source: StreamSource) -> CaptureRestart.Wanted? {
