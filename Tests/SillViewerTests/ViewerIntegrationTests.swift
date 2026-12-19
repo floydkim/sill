@@ -56,6 +56,27 @@ final class ViewerIntegrationTests: XCTestCase {
         XCTAssertTrue(client.status.contains("테스트 영상"))
         XCTAssertTrue(rendered)
         XCTAssertEqual(client.source, .desktop)
+
+        let resumed = expectation(description: "Video continues immediately after returning to Viewer")
+        surface.onDecodedFrame = {
+            surface.onDecodedFrame = nil
+            resumed.fulfill()
+        }
+        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApp)
+        XCTAssertTrue(client.pictureReady, "Returning to Viewer should keep the current picture")
+        await fulfillment(of: [resumed], timeout: 3)
+
+        guard let layer = surface.layer?.sublayers?.first as? AVSampleBufferDisplayLayer else {
+            return XCTFail("Missing display layer")
+        }
+        let recovered = expectation(description: "A decode failure recovers without reselecting the desktop")
+        surface.onDecodedFrame = {
+            surface.onDecodedFrame = nil
+            recovered.fulfill()
+        }
+        NotificationCenter.default.post(name: .AVSampleBufferDisplayLayerFailedToDecode, object: layer)
+        await fulfillment(of: [recovered], timeout: 3)
+        XCTAssertTrue(client.pictureReady)
         guard let host = client.saved.first(where: { !initialIDs.contains($0.id) }) else {
             XCTFail("Verified host pin was not saved"); return
         }

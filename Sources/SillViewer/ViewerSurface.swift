@@ -44,7 +44,7 @@ final class ViewerSurface: NSView, NSTextInputClient {
         setAccessibilityLabel("원격 Mac 화면")
         setAccessibilityRole(.group)
         NotificationCenter.default.addObserver(self, selector: #selector(releaseInput), name: NSWindow.didResignKeyNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(recoverPicture), name: NSApplication.didBecomeActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(resumePicture), name: NSApplication.didBecomeActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(recoverPicture), name: .AVSampleBufferDisplayLayerFailedToDecode, object: videoLayer)
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -220,6 +220,12 @@ final class ViewerSurface: NSView, NSTextInputClient {
         client?.receivedPicture(size: videoSize)
         decodedFrames += 1
         onDecodedFrame?()
+    }
+
+    @objc private func resumePicture() {
+        if waitingForKeyframe || videoLayer.status == .failed || videoLayer.requiresFlushToResumeDecoding {
+            recoverPicture()
+        }
     }
 
     @objc private func recoverPicture() {

@@ -491,11 +491,9 @@ final class ViewerClient: NSObject, ObservableObject, NetServiceBrowserDelegate,
     func input(_ value: InputEvent) { if connected { send(.input, Wire.encode(value)) } }
     func requestKeyframe() {
         guard connected else { return }
-        // v0.5.1 ignores kind 44; recover through selectSource after the picture timeout.
-        if pictureReady {
-            onClear?()
-            awaitPicture()
-        }
+        // Keep the decoder format and last image. Older hosts still get the selection timeout.
+        if pictureReady { awaitPicture() }
+        send(.keyframeRequest, Data())
     }
 
     private func send(_ kind: StreamMessageKind, _ data: Data) {
