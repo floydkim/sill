@@ -151,8 +151,8 @@ struct ViewerScreen: View {
     private var qualityPanel: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("영상 품질").font(.title2.bold())
-            Toggle("상하 스크롤 방향 반전", isOn: $reverseVerticalScroll)
-                .help("원격 화면의 상하 스크롤과 확대된 화면의 이동 방향을 바꿉니다.")
+            Toggle("원격 Mac 상하 스크롤 방향 반전", isOn: $reverseVerticalScroll)
+                .help("원격 Mac에서 웹페이지나 문서를 스크롤할 때 상하 방향을 바꿉니다.")
             Divider()
             if let state = client.hostSettings {
                 let settings = state.settings

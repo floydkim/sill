@@ -281,9 +281,8 @@ final class ViewerSurface: NSView, NSTextInputClient {
     }
 
     override func scrollWheel(with event: NSEvent) {
-        let reverse = UserDefaults.standard.object(forKey: "viewer.reverseVerticalScroll") as? Bool ?? true
         if event.modifierFlags.contains(.option), zoom.scale > 1, !scrollActive {
-            zoom.pan(by: CGSize(width: event.scrollingDeltaX, height: event.scrollingDeltaY * (reverse ? 1 : -1)),
+            zoom.pan(by: CGSize(width: event.scrollingDeltaX, height: event.scrollingDeltaY),
                      bounds: bounds, video: displayedSize)
             layoutVideo()
             window?.invalidateCursorRects(for: self)
@@ -300,6 +299,7 @@ final class ViewerSurface: NSView, NSTextInputClient {
             scrollActive = true
             client?.input(.scrollGesture(.momentumBegan, x: p.x, y: p.y))
         }
+        let reverse = UserDefaults.standard.object(forKey: "viewer.reverseVerticalScroll") as? Bool ?? true
         let factor: Double = event.hasPreciseScrollingDeltas ? 1 : 10
         client?.input(.scroll(x: p.x, y: p.y, dx: event.scrollingDeltaX * factor / rect.width,
                              dy: event.scrollingDeltaY * factor / rect.height * (reverse ? -1 : 1)))

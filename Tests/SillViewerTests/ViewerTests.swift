@@ -29,6 +29,16 @@ final class ViewerTests: XCTestCase {
         XCTAssertEqual(zoom.videoRect(bounds: bounds, video: video), bounds)
     }
 
+    func testZoomPanFollowsBothScrollDeltas() {
+        let bounds = CGRect(x: 0, y: 0, width: 1000, height: 800)
+        var zoom = ViewerZoom()
+        zoom.magnify(by: 2, around: CGPoint(x: 500, y: 400), bounds: bounds, video: bounds.size)
+        let start = zoom.videoRect(bounds: bounds, video: bounds.size)
+        let delta = CGSize(width: 30, height: -20)
+        zoom.pan(by: delta, bounds: bounds, video: bounds.size)
+        XCTAssertEqual(zoom.videoRect(bounds: bounds, video: bounds.size), start.offsetBy(dx: 30, dy: -20))
+    }
+
     func testZoomPanStopsAtPictureEdges() {
         let bounds = CGRect(x: 0, y: 0, width: 1000, height: 800)
         var zoom = ViewerZoom()
