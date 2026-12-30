@@ -19,7 +19,8 @@ final class ViewerIntegrationTests: XCTestCase {
         let surface = ViewerSurface(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
         surface.bind(client)
         let window = NSWindow(contentRect: surface.frame, styleMask: [.titled], backing: .buffered, defer: false)
-        window.contentView = surface
+        let title = ViewerScreen(client: client, surface: surface).install(in: window)
+        defer { title.cancel() }
         window.orderFront(nil)
         defer {
             client.disconnect()
@@ -53,7 +54,9 @@ final class ViewerIntegrationTests: XCTestCase {
         client.connectAddress(address)
         await fulfillment(of: [paired, picture], timeout: 35)
         XCTAssertTrue(client.connected, client.error ?? client.status)
-        XCTAssertTrue(client.status.contains("테스트 영상"))
+        XCTAssertTrue(window.title.contains("테스트 영상"))
+        XCTAssertTrue(client.nearby.isEmpty)
+        XCTAssertEqual(window.titlebarAccessoryViewControllers.count, 1)
         XCTAssertTrue(rendered)
         XCTAssertEqual(client.source, .desktop)
 
@@ -85,6 +88,7 @@ final class ViewerIntegrationTests: XCTestCase {
         let clearSurface = client.onClear
         client.onClear = { clearedWhileConnected = client.connected; clearSurface?() }
         client.disconnect()
+        XCTAssertEqual(window.title, "Sill 뷰어")
         XCTAssertTrue(clearedWhileConnected, "Release input before closing the session")
         let reconnect = expectation(description: "Reconnect using the saved host key without another code")
         client.$connected.filter { $0 }.prefix(1).sink { _ in reconnect.fulfill() }.store(in: &subscriptions)

@@ -18,7 +18,7 @@ struct NearbyHost: Identifiable {
 final class ViewerClient: NSObject, ObservableObject, NetServiceBrowserDelegate, NetServiceDelegate {
     @Published var nearby: [NearbyHost] = []
     @Published var saved: [ViewerHost] = []
-    @Published var status = "Mac을 찾는 중…" {
+    @Published var status = "Sill 뷰어" {
         didSet { logger.info("\(self.status, privacy: .public)") }
     }
     @Published var connected = false
@@ -77,7 +77,7 @@ final class ViewerClient: NSObject, ObservableObject, NetServiceBrowserDelegate,
     }
 
     func browse() {
-        guard browser == nil else { return }
+        guard !connected, browser == nil else { return }
         logger.notice("Starting Bonjour discovery")
         let browser = NetServiceBrowser()
         browser.delegate = self
@@ -86,12 +86,18 @@ final class ViewerClient: NSObject, ObservableObject, NetServiceBrowserDelegate,
     }
 
     func refresh() {
-        browser?.stop()
-        browser = nil
+        stopBrowsing()
+        browse()
+    }
+
+    private func stopBrowsing() {
+        guard let browser else { return }
+        logger.notice("Stopping Bonjour discovery")
+        browser.stop()
+        self.browser = nil
         for service in services { service.stopMonitoring(); service.stop() }
         services = []
         nearby = []
-        browse()
     }
 
     func netServiceBrowser(_ browser: NetServiceBrowser, didFind service: NetService, moreComing: Bool) {
@@ -357,6 +363,7 @@ final class ViewerClient: NSObject, ObservableObject, NetServiceBrowserDelegate,
                 deadline?.cancel()
                 busy = false
                 connected = true
+                stopBrowsing()
                 awaitPicture()
                 lastFrameAt = Date()
                 heartbeat = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
@@ -532,7 +539,7 @@ final class ViewerClient: NSObject, ObservableObject, NetServiceBrowserDelegate,
         settingsPending = false
         settingsNotice = nil
         source = .none
-        status = "Mac을 찾는 중…"
+        status = "Sill 뷰어"
     }
 
     private func closeConnection(graceful: Bool = false) {

@@ -1,153 +1,45 @@
 import AppKit
 import SwiftUI
+import Combine
 import StreamProtocol
 
-struct ViewerScreen: View {
+private struct ViewerControls: View {
     @ObservedObject var client: ViewerClient
     let surface: ViewerSurface
-    @State private var address = ""
-    @State private var code = ""
     @State private var showingQuality = false
     @AppStorage("viewer.showScreenList") private var showingScreenList = true
     @AppStorage("viewer.reverseVerticalScroll") private var reverseVerticalScroll = true
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Image(systemName: "display.2").foregroundStyle(.tint)
-                Text("Sill 뷰어").font(.headline)
-                Spacer()
-                Text(client.status).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                if client.busy { ProgressView().controlSize(.small) }
-                if client.connected {
-                    if client.screenLocked {
-                        Label("Mac 잠김", systemImage: "lock.fill")
-                            .font(.caption).foregroundStyle(.orange)
-                    }
-                    Button {
-                        surface.releaseInput()
-                        showingScreenList.toggle()
-                    } label: {
-                        Label(showingScreenList ? "화면 목록 숨기기" : "화면 목록 보기", systemImage: "rectangle.topthird.inset.filled")
-                    }
-                    .help(showingScreenList ? "화면 목록을 숨겨 원격 화면을 더 크게 표시합니다." : "화면 목록과 가상 데스크탑 이동 버튼을 표시합니다.")
-                    Button { surface.releaseInput(); showingQuality.toggle() } label: {
-                        Label("영상 품질", systemImage: "slider.horizontal.3")
-                    }
-                    .popover(isPresented: $showingQuality) { qualityPanel }
-                    Button("연결 해제") { surface.releaseInput(); client.disconnect() }
-                } else if client.busy {
-                    Button("취소") { client.disconnect() }
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 4)
-            Divider()
-            if let error = client.error {
-                HStack {
-                    Image(systemName: "exclamationmark.triangle")
-                    Text(error).font(.callout).textSelection(.enabled)
-                    Spacer()
-                    Button { client.error = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain).help("닫기")
-                }.padding(12).background(Color.orange.opacity(0.12))
-            }
+        HStack(spacing: 8) {
+            if client.busy { ProgressView().controlSize(.small) }
             if client.connected {
                 if client.screenLocked {
-                    HStack {
-                        Label("원격 Mac이 잠겨 있습니다. 앱 영상이 움직여도 입력은 잠금 화면으로 전달됩니다.", systemImage: "lock.fill")
-                            .font(.callout)
-                        Spacer()
-                        Button("잠금 화면 보기") { surface.releaseInput(); client.select(.desktop) }
-                    }.padding(12).background(Color.orange.opacity(0.12))
+                    Label("Mac 잠김", systemImage: "lock.fill")
+                        .font(.caption).foregroundStyle(.orange)
                 }
-                if showingScreenList {
-                    sourceBrowser
-                    Divider()
+                Button {
+                    surface.releaseInput()
+                    showingScreenList.toggle()
+                } label: {
+                    Label(showingScreenList ? "화면 목록 숨기기" : "화면 목록 보기", systemImage: "rectangle.topthird.inset.filled")
                 }
-                SurfaceView(surface: surface)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .overlay {
-                        if !client.pictureReady {
-                            VStack(spacing: 12) {
-                                ProgressView()
-                                Text("원격 Mac의 영상을 기다리는 중…").foregroundStyle(.secondary)
-                            }
-                            .padding(24)
-                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-                            .allowsHitTesting(false)
-                        }
-                    }
-            } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("다른 Mac에 연결").font(.largeTitle.bold())
-                            Text("원격 Mac에서 Sill을 실행하세요. 아래에서 Mac을 선택한 뒤 원격 Mac에 표시된 페어링 코드를 입력하세요.")
-                                .foregroundStyle(.secondary)
-                        }
-                        if !client.saved.isEmpty {
-                            Text("페어링한 Mac").font(.headline)
-                            ForEach(client.saved) { host in
-                                HStack {
-                                    Button { client.connect(host) } label: { Label(host.name, systemImage: "desktopcomputer") }
-                                        .disabled(client.busy)
-                                    Spacer()
-                                    Button("삭제") { client.forget(host) }.buttonStyle(.borderless)
-                                }
-                            }
-                        }
-                        HStack {
-                            Text("주변 Mac").font(.headline)
-                            Spacer()
-                            Button("새로 고침") { client.refresh() }.disabled(client.busy)
-                        }
-                        if client.nearby.isEmpty {
-                            Label("아직 Mac을 찾지 못했습니다. 원격 Mac에서 Sill을 실행하고 로컬 네트워크 권한을 확인한 뒤 새로 고침을 누르세요.", systemImage: "wifi")
-                                .foregroundStyle(.secondary)
-                        }
-                        ForEach(client.nearby) { host in
-                            Button { client.connect(host) } label: {
-                                HStack {
-                                    Image(systemName: "laptopcomputer")
-                                    Text(host.name)
-                                    Spacer()
-                                    Image(systemName: "chevron.right")
-                                }.padding(8).frame(maxWidth: .infinity)
-                            }.disabled(client.busy)
-                        }
-                        Divider()
-                        Text("주소로 연결").font(.headline)
-                        HStack {
-                            TextField("Mac 이름 또는 IP:포트", text: $address).onSubmit { connectAddress() }
-                            Button("연결") { connectAddress() }.disabled(address.isEmpty || client.busy)
-                        }
-                        Text("다른 네트워크에서는 원격 Mac의 Sill에서 원격 접속을 켜고 VPN 주소로 연결하세요. 기본 포트는 7455입니다.")
-                            .font(.caption).foregroundStyle(.secondary)
-                        Text("트랙패드에서 오므리거나 펼쳐 화면을 확대하고, Option을 누른 채 스크롤해 확대된 화면을 이동할 수 있습니다.")
-                            .font(.caption).foregroundStyle(.secondary)
-                        Text("영상을 클릭하면 키보드 입력을 보낼 수 있습니다. 영상에 포커스가 있는 동안 단축키는 원격 Mac으로 전달됩니다. 종료하려면 위의 연결 해제를 누르세요.")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }.padding(32).frame(maxWidth: 650)
-                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                .help(showingScreenList ? "화면 목록을 숨겨 원격 화면을 더 크게 표시합니다." : "화면 목록과 가상 데스크탑 이동 버튼을 표시합니다.")
+                Button { surface.releaseInput(); showingQuality.toggle() } label: {
+                    Label("영상 품질", systemImage: "slider.horizontal.3")
+                }
+                .popover(isPresented: $showingQuality) { qualityPanel }
+                Button("연결 해제") { surface.releaseInput(); client.disconnect() }
+            } else if client.busy {
+                Button("취소") { client.disconnect() }
             }
         }
-        .frame(minWidth: 780, minHeight: 560)
-        .sheet(isPresented: $client.pairing) {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("\(client.pairingName) 페어링").font(.title2.bold())
-                Text("원격 Mac의 Sill에 표시된 12자리 코드를 입력하세요. 코드가 없으면 원격 Mac에서 Sill → iPhone 또는 iPad 페어링…을 여세요.")
-                TextField("0000 0000 0000", text: $code).font(.title.monospacedDigit())
-                    .onSubmit { client.pair(code: code) }
-                if let error = client.error { Text(error).foregroundStyle(.red).font(.callout) }
-                HStack {
-                    Button("취소") { client.disconnect(); code = "" }.keyboardShortcut(.cancelAction)
-                    Spacer()
-                    if client.busy { ProgressView().controlSize(.small) }
-                    Button("페어링") { client.pair(code: code) }.keyboardShortcut(.defaultAction).disabled(client.busy)
-                }
-            }.padding(24).frame(width: 430)
+        .controlSize(.small)
+        .fixedSize()
+        .padding(.trailing, 10)
+        .onChange(of: client.connected) { _, connected in
+            if !connected { showingQuality = false }
         }
-        .onAppear { client.browse() }
     }
 
     private var qualityPanel: some View {
@@ -234,6 +126,136 @@ struct ViewerScreen: View {
                     .foregroundStyle(.secondary)
             }
         }.padding(20).frame(width: 380)
+    }
+
+}
+
+struct ViewerScreen: View {
+    @ObservedObject var client: ViewerClient
+    let surface: ViewerSurface
+    @State private var address = ""
+    @State private var code = ""
+    @AppStorage("viewer.showScreenList") private var showingScreenList = true
+
+    func install(in window: NSWindow) -> AnyCancellable {
+        let accessory = NSTitlebarAccessoryViewController()
+        accessory.layoutAttribute = .right
+        let controls = ViewerControls(client: client, surface: surface)
+            .frame(width: 400, height: 28, alignment: .trailing)
+        accessory.view = NSHostingView(rootView: controls)
+        accessory.view.setFrameSize(accessory.view.fittingSize)
+        window.addTitlebarAccessoryViewController(accessory)
+        window.contentView = NSHostingView(rootView: self)
+        return client.$status.removeDuplicates().assign(to: \.title, on: window)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let error = client.error {
+                HStack {
+                    Image(systemName: "exclamationmark.triangle")
+                    Text(error).font(.callout).textSelection(.enabled)
+                    Spacer()
+                    Button { client.error = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain).help("닫기")
+                }.padding(12).background(Color.orange.opacity(0.12))
+            }
+            if client.connected {
+                if client.screenLocked {
+                    HStack {
+                        Label("원격 Mac이 잠겨 있습니다. 앱 영상이 움직여도 입력은 잠금 화면으로 전달됩니다.", systemImage: "lock.fill")
+                            .font(.callout)
+                        Spacer()
+                        Button("잠금 화면 보기") { surface.releaseInput(); client.select(.desktop) }
+                    }.padding(12).background(Color.orange.opacity(0.12))
+                }
+                if showingScreenList {
+                    sourceBrowser
+                    Divider()
+                }
+                SurfaceView(surface: surface)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay {
+                        if !client.pictureReady {
+                            VStack(spacing: 12) {
+                                ProgressView()
+                                Text("원격 Mac의 영상을 기다리는 중…").foregroundStyle(.secondary)
+                            }
+                            .padding(24)
+                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                            .allowsHitTesting(false)
+                        }
+                    }
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("다른 Mac에 연결").font(.largeTitle.bold())
+                            Text("원격 Mac에서 Sill을 실행하세요. 아래에서 Mac을 선택한 뒤 원격 Mac에 표시된 페어링 코드를 입력하세요.")
+                                .foregroundStyle(.secondary)
+                        }
+                        if !client.saved.isEmpty {
+                            Text("페어링한 Mac").font(.headline)
+                            ForEach(client.saved) { host in
+                                HStack {
+                                    Button { client.connect(host) } label: { Label(host.name, systemImage: "desktopcomputer") }
+                                        .disabled(client.busy)
+                                    Spacer()
+                                    Button("삭제") { client.forget(host) }.buttonStyle(.borderless)
+                                }
+                            }
+                        }
+                        HStack {
+                            Text("주변 Mac").font(.headline)
+                            Spacer()
+                            Button("새로 고침") { client.refresh() }.disabled(client.busy)
+                        }
+                        if client.nearby.isEmpty {
+                            Label("아직 Mac을 찾지 못했습니다. 원격 Mac에서 Sill을 실행하고 로컬 네트워크 권한을 확인한 뒤 새로 고침을 누르세요.", systemImage: "wifi")
+                                .foregroundStyle(.secondary)
+                        }
+                        ForEach(client.nearby) { host in
+                            Button { client.connect(host) } label: {
+                                HStack {
+                                    Image(systemName: "laptopcomputer")
+                                    Text(host.name)
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                }.padding(8).frame(maxWidth: .infinity)
+                            }.disabled(client.busy)
+                        }
+                        Divider()
+                        Text("주소로 연결").font(.headline)
+                        HStack {
+                            TextField("Mac 이름 또는 IP:포트", text: $address).onSubmit { connectAddress() }
+                            Button("연결") { connectAddress() }.disabled(address.isEmpty || client.busy)
+                        }
+                        Text("다른 네트워크에서는 원격 Mac의 Sill에서 원격 접속을 켜고 VPN 주소로 연결하세요. 기본 포트는 7455입니다.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Text("트랙패드에서 오므리거나 펼쳐 화면을 확대하고, Option을 누른 채 스크롤해 확대된 화면을 이동할 수 있습니다.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Text("영상을 클릭하면 키보드 입력을 보낼 수 있습니다. 영상에 포커스가 있는 동안 단축키는 원격 Mac으로 전달됩니다. 종료하려면 위의 연결 해제를 누르세요.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }.padding(32).frame(maxWidth: 650)
+                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                .onAppear { client.browse() }
+            }
+        }
+        .frame(minWidth: 780, minHeight: 560)
+        .sheet(isPresented: $client.pairing) {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("\(client.pairingName) 페어링").font(.title2.bold())
+                Text("원격 Mac의 Sill에 표시된 12자리 코드를 입력하세요. 코드가 없으면 원격 Mac에서 Sill → iPhone 또는 iPad 페어링…을 여세요.")
+                TextField("0000 0000 0000", text: $code).font(.title.monospacedDigit())
+                    .onSubmit { client.pair(code: code) }
+                if let error = client.error { Text(error).foregroundStyle(.red).font(.callout) }
+                HStack {
+                    Button("취소") { client.disconnect(); code = "" }.keyboardShortcut(.cancelAction)
+                    Spacer()
+                    if client.busy { ProgressView().controlSize(.small) }
+                    Button("페어링") { client.pair(code: code) }.keyboardShortcut(.defaultAction).disabled(client.busy)
+                }
+            }.padding(24).frame(width: 430)
+        }
     }
 
     private var sourceBrowser: some View {
@@ -351,6 +373,7 @@ private struct SurfaceView: NSViewRepresentable {
 
 final class ViewerAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var window: NSWindow?
+    private var titleSubscription: AnyCancellable?
     private var client: ViewerClient?
     private var surface: ViewerSurface?
 
@@ -381,7 +404,8 @@ final class ViewerAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate
                 surface.bind(client)
                 self.client = client
                 self.surface = surface
-                window.contentView = NSHostingView(rootView: ViewerScreen(client: client, surface: surface))
+                let screen = ViewerScreen(client: client, surface: surface)
+                self.titleSubscription = screen.install(in: window)
             }
         }
     }
