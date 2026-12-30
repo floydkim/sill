@@ -39,7 +39,9 @@ struct ViewerScreen: View {
                 } else if client.busy {
                     Button("취소") { client.disconnect() }
                 }
-            }.padding(12)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 4)
             Divider()
             if let error = client.error {
                 HStack {
